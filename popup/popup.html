@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Video Transcript Downloader</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Video Transcripts</h1>
+      <button id="refreshBtn" class="icon-btn" title="Refresh video list">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+          <path d="M13.65 2.35A8 8 0 1 0 16 8h-2a6 6 0 1 1-1.76-4.24L10 6h6V0l-2.35 2.35z"/>
+        </svg>
+      </button>
+    </header>
+
+    <div id="apiKeyWarning" class="warning hidden">
+      <span>Deepgram API key not configured.</span>
+      <a href="#" id="openSettings">Settings</a>
+    </div>
+
+    <div id="loading" class="loading">
+      <div class="spinner"></div>
+      <span>Detecting videos...</span>
+    </div>
+
+    <div id="noVideos" class="empty-state hidden">
+      <p>No video iframes detected on this page.</p>
+      <p class="hint">Make sure you're on a lesson page with embedded videos.</p>
+    </div>
+
+    <div id="videoList" class="video-list hidden"></div>
+
+    <div id="actions" class="actions hidden">
+      <button id="transcribeBtn" class="primary-btn" disabled>
+        Download transcript (no playback)
+      </button>
+    </div>
+
+    <div id="progress" class="progress-section hidden">
+      <div class="progress-header">
+        <span id="progressTitle">Processing...</span>
+        <button id="cancelBtn" class="cancel-btn">Cancel</button>
+      </div>
+      <div class="progress-bar">
+        <div id="progressFill" class="progress-fill"></div>
+      </div>
+      <div id="progressStatus" class="progress-status"></div>
+    </div>
+
+    <div id="transcriptSection" class="transcript-section hidden">
+      <div class="transcript-header">
+        <h2 id="transcriptTitle">Transcript</h2>
+        <div class="transcript-actions">
+          <button id="copyBtn" class="small-btn">Copy</button>
+          <button id="downloadMdBtn" class="small-btn">Download .md</button>
+          <button id="downloadTxtBtn" class="small-btn">Download .txt</button>
+          <button id="downloadSrtBtn" class="small-btn">Download .srt</button>
+        </div>
+      </div>
+      <div id="transcriptContent" class="transcript-content"></div>
+    </div>
+
+    <div id="errorSection" class="error-section hidden">
+      <div class="error-icon">!</div>
+      <p id="errorMessage"></p>
+      <button id="retryBtn" class="small-btn">Retry</button>
+    </div>
+  </div>
+
+  <script src="popup.js" type="module"></script>
+</body>
+</html>

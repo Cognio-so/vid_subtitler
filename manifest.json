@@ -1,0 +1,71 @@
+{
+  "manifest_version": 3,
+  "name": "Video Transcript Downloader",
+  "version": "1.0.0",
+  "description": "Generate transcripts from course videos without playback using Deepgram",
+
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage",
+    "downloads",
+    "debugger",
+    "offscreen"
+  ],
+
+  "host_permissions": [
+    "https://imarketing.courses/*",
+    "https://imcvideo.com/*",
+    "https://*.imcvideo.com/*",
+    "https://api.deepgram.com/*",
+    "https://*.cloudfront.net/*",
+    "https://*.akamaihd.net/*",
+    "https://*.jsdelivr.net/*",
+    "https://*.unpkg.com/*"
+  ],
+
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'",
+    "sandbox": "sandbox allow-scripts allow-forms allow-popups allow-modals; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://unpkg.com; child-src 'self'"
+  },
+
+  "background": {
+    "service_worker": "background/service_worker.js",
+    "type": "module"
+  },
+
+  "content_scripts": [
+    {
+      "matches": ["https://imarketing.courses/*"],
+      "js": ["content/content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+
+  "action": {
+    "default_popup": "popup/popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+
+  "options_ui": {
+    "page": "options/options.html",
+    "open_in_tab": true
+  },
+
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+
+  "web_accessible_resources": [
+    {
+      "resources": ["offscreen/offscreen.html"],
+      "matches": ["<all_urls>"]
+    }
+  ]
+}
