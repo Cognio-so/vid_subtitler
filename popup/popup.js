@@ -31,13 +31,160 @@ let selectedVideo = null;
 let currentTranscript = null;
 let pageInfo = null;
 let isProcessing = false;
+let keepAliveInterval = null;
 
 // Initialize
 async function init() {
   await checkApiKey();
-  await loadVideos();
   setupEventListeners();
   listenForProgress();
+
+  // Verify webRequest is active
+  await verifyWebRequestStatus();
+
+  // Check for existing transcription state first
+  const existingState = await checkExistingState();
+  if (existingState) {
+    // Restore UI based on state
+    await restoreFromState(existingState);
+  } else {
+    // Normal flow - load videos
+    await loadVideos();
+  }
+}
+
+// Verify webRequest listener is active
+async function verifyWebRequestStatus() {
+  try {
+    const status = await chrome.runtime.sendMessage({ type: 'CHECK_WEBREQUEST_STATUS' });
+    console.log('[Popup] WebRequest status:', status);
+    if (!status.initialized) {
+      console.warn('[Popup] WebRequest not initialized!');
+    }
+  } catch (e) {
+    console.error('[Popup] Failed to check webRequest status:', e);
+  }
+}
+
+// Keep service worker alive while waiting for playback
+function startKeepAlive() {
+  if (keepAliveInterval) return;
+
+  console.log('[Popup] Starting keep-alive pings');
+  keepAliveInterval = setInterval(async () => {
+    try {
+      await chrome.runtime.sendMessage({ type: 'PING' });
+    } catch (e) {
+      console.log('[Popup] Keep-alive ping failed:', e);
+    }
+  }, 5000); // Ping every 5 seconds
+}
+
+function stopKeepAlive() {
+  if (keepAliveInterval) {
+    clearInterval(keepAliveInterval);
+    keepAliveInterval = null;
+    console.log('[Popup] Stopped keep-alive pings');
+  }
+}
+
+// Check if there's an ongoing or completed transcription
+async function checkExistingState() {
+  return new Promise((resolve) => {
+    chrome.runtime.sendMessage({ type: 'GET_STATE' }, (state) => {
+      resolve(state);
+    });
+  });
+}
+
+// Restore UI from saved state
+async function restoreFromState(state) {
+  console.log('Restoring from state:', state);
+
+  // Always load videos first for context
+  await loadVideos();
+
+  switch (state.status) {
+    case 'waiting_for_playback':
+      // Show waiting for playback UI
+      isProcessing = true;
+      showProgress();
+      updateProgress(state.stage, state.progress, state.message);
+
+      // Find and select the video
+      selectVideoById(state.video?.id);
+
+      // Start keep-alive to keep service worker active
+      startKeepAlive();
+      break;
+
+    case 'discovering':
+    case 'captured':
+      // Transcription in progress
+      isProcessing = true;
+      showProgress();
+      updateProgress(state.stage, state.progress, state.message);
+      selectVideoById(state.video?.id);
+      break;
+
+    case 'completed':
+      // Show completed transcript
+      isProcessing = false;
+      currentTranscript = {
+        content: state.transcript,
+        video: state.video
+      };
+      selectVideoById(state.video?.id);
+      showTranscript(state.transcript);
+
+      // Update video status to done
+      setTimeout(() => {
+        const selectedItem = elements.videoList.querySelector('.video-item.selected');
+        if (selectedItem) {
+          const statusEl = selectedItem.querySelector('.video-status');
+          if (statusEl) {
+            statusEl.className = 'video-status status-done';
+            statusEl.textContent = 'Done';
+          }
+        }
+      }, 100);
+      break;
+
+    case 'error':
+      // Show error
+      isProcessing = false;
+      selectVideoById(state.video?.id);
+      showError(state.error);
+      break;
+
+    default:
+      // Unknown state, just load normally
+      break;
+  }
+}
+
+// Select video by ID in the list
+function selectVideoById(videoId) {
+  if (!videoId) return;
+
+  const index = currentVideos.findIndex(v => v.id === videoId);
+  if (index >= 0) {
+    selectedVideo = index;
+
+    // Update UI
+    setTimeout(() => {
+      const item = elements.videoList.querySelector(`.video-item[data-index="${index}"]`);
+      if (item) {
+        elements.videoList.querySelectorAll('.video-item').forEach(el => {
+          el.classList.remove('selected');
+          el.querySelector('input').checked = false;
+        });
+        item.classList.add('selected');
+        item.querySelector('input').checked = true;
+      }
+      updateTranscribeButton();
+    }, 100);
+  }
 }
 
 async function checkApiKey() {
@@ -137,9 +284,15 @@ function updateTranscribeButton() {
 }
 
 function setupEventListeners() {
-  // Refresh button
+  // Refresh button - also clears any existing state
   elements.refreshBtn.addEventListener('click', () => {
+    chrome.runtime.sendMessage({ type: 'CLEAR_STATE' });
     selectedVideo = null;
+    isProcessing = false;
+    currentTranscript = null;
+    hideProgress();
+    hideError();
+    elements.transcriptSection.classList.add('hidden');
     loadVideos();
   });
 
@@ -201,11 +354,17 @@ async function startTranscription() {
     return;
   }
 
+  // Clear any previous state before starting new transcription
+  chrome.runtime.sendMessage({ type: 'CLEAR_STATE' });
+
   isProcessing = true;
   updateTranscribeButton();
   showProgress();
   hideError();
   elements.transcriptSection.classList.add('hidden');
+
+  // Start keep-alive to keep service worker active during operation
+  startKeepAlive();
 
   try {
     // Send transcription request to service worker
@@ -217,6 +376,7 @@ async function startTranscription() {
   } catch (error) {
     showError('Failed to start transcription: ' + error.message);
     isProcessing = false;
+    stopKeepAlive();
     updateTranscribeButton();
   }
 }
@@ -225,6 +385,7 @@ function cancelTranscription() {
   chrome.runtime.sendMessage({ type: 'CANCEL_TRANSCRIPTION' });
   hideProgress();
   isProcessing = false;
+  stopKeepAlive();
   updateTranscribeButton();
 }
 
@@ -275,6 +436,7 @@ function updateProgress(stage, progress, status) {
 
 function handleTranscriptionComplete(transcript, video) {
   isProcessing = false;
+  stopKeepAlive();
   updateTranscribeButton();
   hideProgress();
 
@@ -299,6 +461,7 @@ function handleTranscriptionComplete(transcript, video) {
 
 function handleTranscriptionError(error) {
   isProcessing = false;
+  stopKeepAlive();
   updateTranscribeButton();
   hideProgress();
 

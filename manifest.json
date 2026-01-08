@@ -7,21 +7,18 @@
   "permissions": [
     "activeTab",
     "scripting",
+    "webNavigation",
     "storage",
     "downloads",
     "debugger",
-    "offscreen"
+    "offscreen",
+    "webRequest",
+    "cookies",
+    "alarms"
   ],
 
   "host_permissions": [
-    "https://imarketing.courses/*",
-    "https://imcvideo.com/*",
-    "https://*.imcvideo.com/*",
-    "https://api.deepgram.com/*",
-    "https://*.cloudfront.net/*",
-    "https://*.akamaihd.net/*",
-    "https://*.jsdelivr.net/*",
-    "https://*.unpkg.com/*"
+    "<all_urls>"
   ],
 
   "content_security_policy": {

@@ -21,7 +21,7 @@ const elements = {
 async function loadSettings() {
   const settings = await chrome.storage.sync.get({
     deepgramApiKey: '',
-    deepgramModel: 'nova-2',
+    deepgramModel: 'nova-3',
     deepgramLanguage: 'en',
     deepgramDiarize: false,
     deepgramPunctuate: true,
